@@ -1,0 +1,11 @@
+[Unit]
+Description=AI Spy weekly shortlist recalc
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=www-data
+WorkingDirectory=/var/lib/aispy/openrouter-radar
+ExecStart=/var/lib/aispy/openrouter-radar/.venv/bin/python tools/recalc_shortlist.py
+StandardOutput=append:/var/log/aispy-shortlist.log
+StandardError=append:/var/log/aispy-shortlist.log

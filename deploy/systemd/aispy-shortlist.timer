@@ -1,0 +1,9 @@
+[Unit]
+Description=Scheduled weekly AI Spy shortlist recalc
+
+[Timer]
+OnCalendar=Mon *-*-* 06:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

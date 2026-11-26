@@ -1,0 +1,21 @@
+[project]
+name = "openrouter-service-radar"
+version = "1.0.0"
+description = "Discover and research public apps consuming OpenRouter tokens"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi==0.116.1",
+  "uvicorn[standard]==0.35.0",
+  "httpx[socks]==0.28.1",
+  "beautifulsoup4==4.13.4",
+  "jinja2==3.1.6",
+  "python-dotenv==1.1.1",
+  "pydantic==2.11.7",
+  "python-multipart==0.0.20",
+]
+
+[project.scripts]
+openrouter-radar = "radar.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

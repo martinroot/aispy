@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ service.title }} — Radar</title>
+<style>
+  :root{color-scheme:dark;--bg:#0a0d12;--card:#111722;--line:#243044;--text:#e7edf7;--muted:#8996aa;--accent:#78e0b8;--blue:#78a8ff;--warn:#ffc66d}*{box-sizing:border-box}body{margin:0;background:#0a0d12;color:var(--text);font:15px/1.55 Inter,system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:28px}a{color:var(--blue);text-decoration:none}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}h1{margin:10px 0 4px}.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field{background:#0d131d;border-radius:10px;padding:13px}.field b{display:block;color:var(--accent);margin-bottom:5px}button,select{border:1px solid var(--line);border-radius:9px;background:#172235;color:var(--text);padding:9px 11px}.primary{background:#176c52;border-color:#239572;cursor:pointer}.tag{display:inline-block;border:1px solid #324158;border-radius:20px;padding:2px 7px;margin:3px;font-size:12px}.num{font-variant-numeric:tabular-nums}table{width:100%;border-collapse:collapse}th,td{text-align:left;border-bottom:1px solid var(--line);padding:8px}@media(max-width:700px){main{padding:14px}.grid{grid-template-columns:1fr}}
+</style></head><body><main>
+  <a href="{{ request.url_for('home') }}">← Все сервисы</a>
+  <h1>{{ service.title }}</h1>
+  <div class="muted">App ID {{ service.app_id }} · обнаружен {{ service.first_seen_at }}</div>
+  <div class="card">
+    <p>{{ service.description or 'Описание отсутствует.' }}</p>
+    {% for c in service.categories %}<span class="tag">{{ c }}</span>{% endfor %}
+    <p>{% set url=service.main_url or service.origin_url %}{% if url %}<a href="{{ url }}" target="_blank" rel="noopener">Открыть сайт ↗</a>{% endif %}{% if service.source_code_url %} · <a href="{{ service.source_code_url }}" target="_blank" rel="noopener">Исходники ↗</a>{% endif %}</p>
+    <form method="post" action="{{ request.url_for('action_research', app_id=service.app_id) }}">
+      <select name="mode"><option value="hybrid">Сайт + поиск</option><option value="site">Только сайт</option><option value="search">Только поиск</option></select>
+      <input name="model" value="{{ model }}" style="min-width:260px" aria-label="OpenRouter model">
+      <button class="primary" {% if not api_key_set %}disabled{% endif %}>Исследовать</button>
+    </form>
+    {% if not api_key_set %}<p style="color:var(--warn)">Добавьте OPENROUTER_API_KEY в .env.</p>{% endif %}
+  </div>
+
+  {% if service.research_status %}
+  <div class="card"><h2>AI-ресерч {% if service.confidence is not none %}<span class="muted">· уверенность {{ service.confidence }}/100</span>{% endif %}</h2>
+    {% if service.research_status=='error' %}<p style="color:var(--warn)">{{ service.error }}</p>{% else %}
+    <div class="grid">
+      <div class="field"><b>Главная фишка</b>{{ service.main_feature or '—' }}</div>
+      <div class="field"><b>Идея</b>{{ service.core_idea or '—' }}</div>
+      <div class="field"><b>Аудитория</b>{{ service.target_audience or '—' }}</div>
+      <div class="field"><b>Монетизация</b>{{ service.monetization or '—' }}</div>
+      <div class="field"><b>Копируемость</b>{{ service.replicability or '—' }}</div>
+      <div class="field"><b>Вывод</b>{{ service.summary or '—' }}</div>
+    </div>
+    {% if service.sources %}<h3>Источники</h3><ul>{% for url in service.sources %}<li><a href="{{ url }}" target="_blank" rel="noopener">{{ url }}</a></li>{% endfor %}</ul>{% endif %}
+    {% endif %}
+  </div>{% endif %}
+
+  <div class="card"><h2>Используемые модели</h2><table><thead><tr><th>Модель</th><th>Место</th><th>Запросы</th><th>Токены</th><th>Последний сигнал</th></tr></thead><tbody>
+  {% for m in service.models %}<tr><td>{{ m.model_slug }}</td><td>#{{ m.rank }}</td><td class="num">{{ m.total_requests }}</td><td class="num">{{ m.total_tokens }}</td><td>{{ m.last_seen_at[:16]|replace('T',' ') }}</td></tr>{% else %}<tr><td colspan="5" class="muted">Нет модельных сигналов.</td></tr>{% endfor %}
+  </tbody></table></div>
+  <form method="post" action="{{ request.url_for('action_seen', app_id=service.app_id) }}"><button>Убрать метку NEW</button></form>
+</main></body></html>

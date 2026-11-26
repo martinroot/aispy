@@ -1,0 +1,11 @@
+[Unit]
+Description=AI Spy radar scan (OpenRouter marketplace + per-model top apps)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=www-data
+WorkingDirectory=/var/lib/aispy/openrouter-radar
+ExecStart=/var/lib/aispy/openrouter-radar/.venv/bin/python -m radar scan
+StandardOutput=append:/var/log/aispy-scan.log
+StandardError=append:/var/log/aispy-scan.log

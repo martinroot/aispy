@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenRouter Service Radar</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0a0d12;--card:#111722;--line:#243044;--text:#e7edf7;--muted:#8996aa;--accent:#78e0b8;--blue:#78a8ff;--warn:#ffc66d}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 20% 0,#142030 0,#0a0d12 40%);font:14px/1.45 Inter,system-ui,sans-serif;color:var(--text)}
+    main{max-width:1500px;margin:auto;padding:28px}.top{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:20px}h1{font-size:25px;margin:0 0 7px}.muted{color:var(--muted)}
+    .stats{display:flex;gap:10px;flex-wrap:wrap}.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-width:105px}.stat b{display:block;font-size:20px;color:var(--accent)}
+    .panel{background:rgba(17,23,34,.92);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:16px}.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    input,select,button{border:1px solid var(--line);border-radius:9px;background:#0d131d;color:var(--text);padding:9px 11px}input[type=text]{min-width:280px}button{cursor:pointer;background:#172235}button.primary{background:#176c52;border-color:#239572}button:hover{filter:brightness(1.15)}
+    table{width:100%;border-collapse:collapse}th{text-align:left;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);padding:10px 9px;white-space:nowrap}td{border-bottom:1px solid #1b2535;padding:11px 9px;vertical-align:top}tr:hover td{background:#131c29}
+    .title{font-weight:700;color:var(--text);font-size:15px}.desc{color:var(--muted);max-width:520px;margin-top:3px}.tag{display:inline-block;border:1px solid #324158;border-radius:20px;padding:2px 7px;color:#aebbd0;margin:2px;font-size:11px}.new{color:var(--warn);font-size:11px;font-weight:800}.feature{color:var(--accent);max-width:360px}.num{font-variant-numeric:tabular-nums;white-space:nowrap}.status{min-height:20px;color:var(--warn)}.label{min-width:145px}.label input[type=text]{width:120px;min-width:0;padding:5px 7px}.good{accent-color:var(--accent);width:17px;height:17px;vertical-align:middle}.saved{color:var(--accent);font-size:11px}
+    @media(max-width:900px){main{padding:14px}.top{display:block}.stats{margin-top:15px}.tablewrap{overflow:auto}input[type=text]{min-width:180px}}
+  </style>
+</head>
+<body><main>
+  <div class="top">
+    <div><h1>OpenRouter Service Radar</h1><div class="muted">Новые сервисы из live-рейтингов и Top‑5 по каждой модели</div></div>
+    <div class="stats">
+      <div class="stat"><b>{{ stats.services }}</b><span>сервисов</span></div>
+      <div class="stat"><b>{{ stats.new_services }}</b><span>новых</span></div>
+      <div class="stat"><b>{{ stats.researched }}</b><span>исследовано</span></div>
+      <div class="stat"><b>{{ stats.models_scanned }}</b><span>моделей</span></div>
+    </div>
+  </div>
+
+  <div class="panel controls">
+    <form method="get" class="controls">
+      <input type="text" name="q" value="{{ q }}" placeholder="Название, описание или домен">
+      <label><input type="checkbox" name="new" value="true" {% if only_new %}checked{% endif %}> Только новые</label>
+      <select name="researched">
+        <option value="all" {% if researched=='all' %}selected{% endif %}>Любой ресерч</option>
+        <option value="yes" {% if researched=='yes' %}selected{% endif %}>Исследованные</option>
+        <option value="no" {% if researched=='no' %}selected{% endif %}>Без ресерча</option>
+      </select>
+      <select name="best">
+        <option value="all" {% if best=='all' %}selected{% endif %}>Все идеи</option>
+        <option value="yes" {% if best=='yes' %}selected{% endif %}>Только BEST</option>
+        <option value="no" {% if best=='no' %}selected{% endif %}>Не BEST</option>
+      </select>
+      <select name="good">
+        <option value="all" {% if good=='all' %}selected{% endif %}>Good: все</option>
+        <option value="yes" {% if good=='yes' %}selected{% endif %}>Только Good</option>
+        <option value="no" {% if good=='no' %}selected{% endif %}>Без Good</option>
+      </select>
+      <input type="text" name="tag" value="{{ tag }}" placeholder="Мой тег">
+      <button>Фильтровать</button>
+    </form>
+    <button class="primary" id="scan">Запустить сканирование</button>
+    <span class="muted">AI-модель: {{ model }}</span>
+    {% if not api_key_set %}<span class="new">OPENROUTER_API_KEY не задан</span>{% endif %}
+  </div>
+  <div class="status" id="status"></div>
+
+  <div class="panel tablewrap">
+    <table>
+      <thead><tr><th>Сервис</th><th>Ссылка</th><th>Сигнал</th><th>Моделей</th><th>Главная фишка</th><th>Метка</th><th>Обнаружен</th></tr></thead>
+      <tbody>
+      {% for s in services %}
+        <tr>
+          <td><a class="title" href="{{ request.url_for('service_page', app_id=s.app_id) }}">{{ s.title }}</a> {% if s.is_new %}<span class="new">NEW</span>{% endif %}<div class="desc">{{ (s.description or '')[:220] }}</div>{% for c in s.categories %}<span class="tag">{{ c }}</span>{% endfor %}</td>
+          <td>{% set url=s.main_url or s.origin_url %}{% if url %}<a href="{{ url }}" target="_blank" rel="noopener">{{ url|replace('https://','')|replace('http://','')|truncate(38) }}</a>{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td class="num">{{ "{:,}".format(s.max_requests)|replace(',',' ') }} req<br><span class="muted">{{ "{:,}".format(s.max_tokens)|replace(',',' ') }} tok</span></td>
+          <td class="num">{{ s.model_count }}</td>
+          <td class="feature">{{ s.main_feature or '—' }}</td>
+          <td class="label">
+            <label><input class="good" type="checkbox" data-id="{{ s.app_id }}" {% if s.user_good %}checked{% endif %}> Good</label><br>
+            <input class="label-input" type="text" data-id="{{ s.app_id }}" value="{{ s.user_tag or '' }}" placeholder="тег">
+            <span class="saved" data-saved="{{ s.app_id }}"></span>
+          </td>
+          <td class="num">{{ s.first_seen_at[:16]|replace('T',' ') }}</td>
+        </tr>
+      {% else %}<tr><td colspan="7" class="muted">Пока пусто. Запустите сканирование.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <script>
+    const labelUrl='{{ request.url_for('action_label', app_id=0) }}'.replace('/0','/');
+    const saveLabel=async(id)=>{
+      const good=document.querySelector(`.good[data-id="${id}"]`).checked;
+      const tag=document.querySelector(`.label-input[data-id="${id}"]`).value;
+      const body=new FormData(); body.append('good',good?'true':'false'); body.append('tag',tag);
+      const badge=document.querySelector(`[data-saved="${id}"]`);
+      try{const r=await fetch(labelUrl+id,{method:'POST',body});if(!r.ok)throw new Error('HTTP '+r.status);badge.textContent='сохранено';setTimeout(()=>badge.textContent='',1200)}catch(e){badge.textContent='ошибка';}
+    };
+    document.querySelectorAll('.good').forEach(x=>x.addEventListener('change',()=>saveLabel(x.dataset.id)));
+    document.querySelectorAll('.label-input').forEach(x=>x.addEventListener('change',()=>saveLabel(x.dataset.id)));
+    const scan=document.getElementById('scan'), status=document.getElementById('status');
+    scan.onclick=async()=>{scan.disabled=true;status.textContent='Сканирую live-рейтинг и модели… это может занять несколько минут.';try{const body=new FormData();body.append('model_limit','0');const r=await fetch('{{ request.url_for('action_scan') }}',{method:'POST',body});const x=await r.json();if(!r.ok)throw new Error(x.detail||r.statusText);status.textContent=`Готово: новых ${x.new_services}, моделей ${x.models_scanned}, ошибок ${x.model_errors}. Обновляю страницу…`;setTimeout(()=>location.reload(),1000)}catch(e){status.textContent='Ошибка: '+e.message}finally{scan.disabled=false}}
+  </script>
+</main></body></html>
+

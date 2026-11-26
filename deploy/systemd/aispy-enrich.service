@@ -1,0 +1,11 @@
+[Unit]
+Description=AI Spy repo enrichment (GitHub metadata for services with public repos)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=www-data
+WorkingDirectory=/var/lib/aispy/openrouter-radar
+ExecStart=/var/lib/aispy/openrouter-radar/.venv/bin/python tools/enrich_repos.py --limit 400
+StandardOutput=append:/var/log/aispy-enrich.log
+StandardError=append:/var/log/aispy-enrich.log

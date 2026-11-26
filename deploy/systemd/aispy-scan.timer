@@ -1,0 +1,10 @@
+[Unit]
+Description=Scheduled daily AI Spy radar scan
+
+[Timer]
+OnCalendar=*-*-* 06:15:00 UTC
+Persistent=true
+RandomizedDelaySec=600
+
+[Install]
+WantedBy=timers.target

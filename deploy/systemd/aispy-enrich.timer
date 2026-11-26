@@ -1,0 +1,10 @@
+[Unit]
+Description=Scheduled hourly AI Spy repo enrichment
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target
