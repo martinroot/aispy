@@ -5,7 +5,7 @@ error_reporting(0);
 require __DIR__ . '/auth.php';
 
 $action = preg_replace('/[^a-z_]/', '', $_GET['action'] ?? '');
-$publicReadOnly = ['base', 'stats', 'fresh', 'oss', 'public_service'];
+$publicReadOnly = ['base', 'stats', 'fresh', 'oss', 'public_service', 'metrics', 'model_index'];
 if (!in_array($action, $publicReadOnly, true)) {
     aispy_auth_guard_json();
 } elseif (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
@@ -50,6 +50,7 @@ $params = [
     'id'     => (int)($_GET['id'] ?? 0),
     'limit'  => (int)($_GET['limit'] ?? 0),
     'offset' => (int)($_GET['offset'] ?? 0),
+    'window' => (string)($_GET['window'] ?? ''),
 ];
 if ($action === 'rank' || $action === 'oprate' || $action === 'hide' || $action === 'doresearch' || $action === 'evals' || $action === 'pipe' || $action === 'landing' || $action === 'track' || $action === 'testplan' || $action === 'teststatus') {
     $in = json_decode(file_get_contents('php://input') ?: '[]', true) ?: [];
