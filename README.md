@@ -18,6 +18,13 @@
 - `/etc/aispy-vibemetrics.json` — агентский bearer VibeMetrics; в JS только публичный `site_key`.
 - SSL-ключи Let's Encrypt, `.venv`, `__pycache__`, `*.bak.*`.
 
+## Discovery catalog
+
+- `site/index.php`: `#/discover` (каталог с фильтрами по названию, категории, модели, сортировке и наличию репозитория), `#/models` + `#/model/<family>` (семейства моделей и приложения, их использующие), `#/spikes` и блок `Token breakout` на главной.
+- Публичные API: `api.php?action=metrics&window=7|14|30` и `api.php?action=model_index`. Агрегации — `radar/radar/discovery.py`; тесты — `radar/tests/test_discovery.py`.
+- Спай: последние 7 дней против предыдущих 7; отсечение приложений с менее чем 3 днями с ненулевым сигналом в каждом окне; `spike_score = growth * log10(tokens+10)`.
+- В графиках используется только `observations` с `period='day' AND source='marketplace'`; `model_hits.total_tokens` — накопленный observed-сигнал, не дневной. Дата отсчёта берётся из максимума дат в БД, а не из системных часов.
+
 **Репо публичное.** База содержит историю наблюдений OpenRouter и метаданные репозиториев — это не секреты, но и не приватные данные; операторские заметки/исследования в неё не попали (таблицы пусты). Не добавляйте `.env`, токены и htpasswd в коммиты.
 
 ## Восстановление на сервере
