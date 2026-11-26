@@ -313,10 +313,12 @@ def main():
     elif action == 'stats':
         daily = [dict(r) for r in con.execute("""
             SELECT date(observed_at) d, SUM(total_tokens) tokens, SUM(total_requests) reqs
-            FROM observations GROUP BY d ORDER BY d DESC LIMIT 60""")][::-1]
+            FROM observations WHERE period='day' AND source='marketplace'
+            GROUP BY d ORDER BY d DESC LIMIT 60""")][::-1]
         top = [dict(r) for r in con.execute("""
             SELECT s.app_id, s.title, SUM(o.total_tokens) tokens FROM observations o
-            JOIN services s USING(app_id) GROUP BY o.app_id ORDER BY tokens DESC LIMIT 10""")]
+            JOIN services s USING(app_id) WHERE o.period='day' AND o.source='marketplace'
+            GROUP BY o.app_id ORDER BY tokens DESC LIMIT 10""")]
         models = [dict(r) for r in con.execute("""
             SELECT model_permaslug, SUM(total_tokens) tokens FROM model_hits
             GROUP BY model_permaslug ORDER BY tokens DESC LIMIT 12""")]
