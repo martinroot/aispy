@@ -8,6 +8,9 @@ ROOT = Path(__file__).resolve().parent.parent
 DB = str(ROOT / 'data' / 'radar.sqlite3')
 ENV = str(ROOT / '.env')
 
+sys.path.insert(0, str(ROOT))
+from radar.discovery import metrics_payload, model_index_payload, normalize_window
+
 # «Новые»: отсеиваем исследовательский шум (eval/бенчмарк-обвязки) и чужие хостинги
 _FRESH_NOISE = re.compile(r'(eval|bench|baseline|rollout|study|pilot|demo|test|sample|annotat|'
                           r'screening|harness|ablation|sweep|trace|sandbox|playground|tmp|staging|'
@@ -323,6 +326,12 @@ def main():
             (SELECT COUNT(*) FROM research WHERE op_stars IS NOT NULL AND hidden=0) catalog,
             (SELECT COUNT(*) FROM research WHERE status='ok' AND aistar IS NOT NULL AND aistar>=4) hot""").fetchone())
         out({'daily': daily, 'top': top, 'models': models, 'totals': totals})
+
+    elif action == 'metrics':
+        out(metrics_payload(con, normalize_window(p.get('window'))))
+
+    elif action == 'model_index':
+        out(model_index_payload(con))
 
     elif action == 'oss':
         # страница «Проекты»: сервисы с открытым репозиторием + метаданные репозитория
