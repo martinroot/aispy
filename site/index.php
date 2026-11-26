@@ -29,6 +29,9 @@ a{color:inherit}.app-shell{min-height:100vh}.sidebar{position:fixed;inset:0 auto
  <a class="side-link" href="#/categories" data-tab="categories"><i class="bi bi-collection"></i>Categories</a>
  <a class="side-link" href="fresh.php"><i class="bi bi-stars"></i>New launches<span class="side-count">NEW</span></a>
  <a class="side-link" href="projects.php"><i class="bi bi-github"></i>Open source</a>
+ <a class="side-link" href="#/discover" data-tab="discover"><i class="bi bi-funnel"></i>Catalog</a>
+ <a class="side-link" href="#/models" data-tab="models"><i class="bi bi-cpu"></i>Models</a>
+ <a class="side-link" href="#/spikes" data-tab="spikes"><i class="bi bi-lightning-charge"></i>Breakout</a>
  <div class="nav-caption">Intelligence</div>
  <a class="side-link" href="#/charts" data-tab="charts"><i class="bi bi-graph-up-arrow"></i>Market pulse</a>
  <div class="side-bottom">
@@ -76,6 +79,14 @@ function categoryOf(s){let raw=[];try{raw=Array.isArray(s.categories_json)?s.cat
 let universePromise=null,universeRows=[];
 async function getUniverse(){if(!universePromise)universePromise=api('base',{limit:5000,offset:0}).then(d=>{universeRows=d.data||[];const t=document.getElementById('sideTotal');if(t)t.textContent=fmtN(d.total||universeRows.length);return universeRows}).catch(e=>{universePromise=null;throw e});return universePromise}
 window.runGlobalSearch=()=>{window.globalQ=document.getElementById('globalSearch')?.value.trim()||'';const already=location.hash==='#/base';location.hash='#/base';if(already)tabBase()};
+let metricsPromise=null, modelIndexPromise=null;
+const mf=s=>String(s||'').replace(/-\d{8}$/,'').replace(/-\d{4}$/,'');
+async function getMetrics(){if(!metricsPromise)metricsPromise=api('metrics',{window:7}).then(d=>{window.metricRows=d.data||[];window.metricDays=d.days||[];return window.metricRows}).catch(e=>{metricsPromise=null;throw e});return metricsPromise}
+async function getModelIndex(){if(!modelIndexPromise)modelIndexPromise=api('model_index').then(d=>{window.modelRows=d.data||[];return window.modelRows}).catch(e=>{modelIndexPromise=null;throw e});return modelIndexPromise}
+const metricMap=()=>Object.fromEntries((window.metricRows||[]).map(m=>[+m.app_id,m]));
+const enrichedRows=()=>universeRows.map(s=>({...s,...(metricMap()[+s.app_id]||{})}));
+function sparkline(s){const a=s.spark||[];if(a.length<2)return '<span class="section-note">нет сигнала</span>';const max=Math.max(...a)||1;return `<div class="spark">${a.map(v=>`<i style="height:${Math.max(3,Math.round(v/max*100))}%"></i>`).join('')}</div>`}
+function growthBadge(s){const g=+s.growth_pct||0;if(!s.spike_score)return '<span class="tag">no signal</span>';return `<span class="tag${g>=100?' tag-hot':''}">${g>=0?'+':''}${g.toFixed(0)}% / 7d</span>`}
 function categoryCard(c,rows){return `<div class="col-12 col-sm-6 col-xl-3"><article class="surface category-card" onclick="location.hash='#/category/${c.id}'"><div class="d-flex justify-content-between align-items-start"><span class="category-icon"><i class="bi ${c.icon}"></i></span><span class="tag">${fmtN(rows.reduce((a,s)=>a+(+s.tokens||0),0))} tok tracked</span></div><div class="category-count mt-3">${fmtN(rows.length)}</div><div class="project-card-title mt-1">${esc(c.name)}</div><div class="section-note mt-2">${esc(c.desc)}</div></article></div>`}
 function projectCard(s,rank){const c=categoryOf(s),u=svcUrl(s);let domain='';try{domain=u?new URL(u).hostname:''}catch(e){}return `<div class="col-12 col-md-6 col-xl-4"><article class="surface project-card" onclick="location.hash='#/service/${s.app_id}'"><div class="d-flex align-items-center gap-2"><img src="${esc(fav(s))}" class="fav" onerror="this.style.visibility='hidden'"><div class="project-card-title flex-grow-1">${esc(s.title||'Unnamed project')}</div><span class="rank-no">#${rank||''}</span></div><p class="mt-3 mb-3">${esc((s.description||`AI product tracked by the OpenRouter usage radar${domain?' · '+domain:''}`).slice(0,140))}</p><div class="d-flex gap-2 flex-wrap"><span class="tag">${esc(c.name)}</span>${s.repo_full_name?`<span class="tag"><i class="bi bi-github me-1"></i>${esc(s.repo_full_name)}</span>`:''}</div><div class="d-flex justify-content-between mt-3 project-meta"><span><i class="bi bi-arrow-repeat me-1"></i>${fmtN(s.reqs)} requests</span><span>${fmtN(s.tokens)} tokens</span></div></article></div>`}
 
@@ -614,7 +625,8 @@ window.doResearch=async(id,btn)=>{
 async function route(){
   const h=location.hash||'#/';
   window.vibeTrack?.('spa_route',{route:h});
-  const mainTab=h.startsWith('#/service/')?'':h.startsWith('#/category/')?'categories':h.slice(2).split(/[/?]/)[0]||'home';
+  const rawTab=h.startsWith('#/service/')?'':h.startsWith('#/category/')?'categories':h.slice(2).split(/[/?]/)[0]||'home';
+  const mainTab=rawTab==='model'?'models':rawTab;
   document.querySelectorAll('.side-link[data-tab]').forEach(a=>a.classList.toggle('active',a.dataset.tab===mainTab||(a.dataset.tab==='home'&&mainTab==='')));
   document.getElementById('sidebar')?.classList.remove('open');
   try{
