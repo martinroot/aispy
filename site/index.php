@@ -191,6 +191,30 @@ window.renderDiscover=()=>{
     ?page.map((s,i)=>projectCard(s,discState.page*discState.size+i+1)).join('')
     :'<div class="col-12"><div class="surface p-4 section-note">Ничего не найдено — сбросьте фильтры.</div></div>';
 };
+async function tabModels(){
+  const el=document.getElementById('app');
+  el.innerHTML='<div class="text-center py-5"><div class="spinner-border text-info"></div></div>';
+  await Promise.all([getUniverse(),getModelIndex()]);
+  const rows=window.modelRows||[],max=+(rows[0]?.tokens||1);
+  el.innerHTML=`<div class="eyebrow">Model landscape</div><h1 class="h2 mt-2">Models</h1>
+  <p class="hero-copy mb-4">${fmtN(rows.length)} model families. Click a model to see the applications using it.</p>
+  <div class="row g-3">${rows.slice(0,300).map((m,i)=>`<div class="col-12 col-md-6 col-xl-4"><article class="surface p-3 model-card" onclick="location.hash='#/model/'+encodeURIComponent('${esc(m.family)}')"><div class="d-flex align-items-center gap-2"><span class="category-icon"><i class="bi bi-cpu"></i></span><div class="min-w-0"><div class="rank-title text-truncate">${esc(m.family.split('/').pop())}</div><div class="section-note">${esc(m.family.split('/')[0])} · ${m.apps_count} apps</div></div></div><div class="tiny-bar mt-3"><i style="width:${Math.max(4,Math.round(m.tokens/max*100))}%"></i></div><div class="d-flex justify-content-between mt-2 project-meta"><span>${fmtN(m.tokens)} observed tok</span><span>${esc((m.top_app?.title||'').slice(0,24))}</span></div></article></div>`).join('')}</div>`;
+}
+async function tabModel(family){
+  const el=document.getElementById('app');
+  el.innerHTML='<div class="text-center py-5"><div class="spinner-border text-info"></div></div>';
+  await Promise.all([getUniverse(),getModelIndex(),getMetrics()]);
+  const m=(window.modelRows||[]).find(x=>x.family===family);
+  if(!m){el.innerHTML=`<div class="surface p-4">Модель не найдена. <a href="#/models">К списку моделей</a></div>`;return}
+  const ids=new Set(m.app_ids);
+  const apps=enrichedRows().filter(s=>ids.has(+s.app_id)).sort((a,b)=>(b.tokens_7d||0)-(a.tokens_7d||0));
+  el.innerHTML=`<a class="section-note text-decoration-none" href="#/models"><i class="bi bi-arrow-left"></i> All models</a>
+  <div class="eyebrow mt-3">${esc(m.family.split('/')[0])}</div><h1 class="h2 mt-1">${esc(m.family.split('/').pop())}</h1>
+  <p class="hero-copy">${m.apps_count} applications · ${fmtN(m.tokens)} observed tokens · ${fmtN(m.requests)} requests</p>
+  <div class="section-note mb-3">${esc(m.sample)} — dated variants are grouped into one family.</div>
+  <div class="row g-3">${apps.map((s,i)=>projectCard(s,i+1)).join('')||'<div class="col-12 surface p-4 section-note">Нет приложений с текущим сигналом.</div>'}</div>`;
+}
+
 /* ---------- Исследованные (очередь оператора) ---------- */
 let resState={view:'pending',sort:'stars',dir:'desc',offset:0,limit:500,total:0};
 async function tabResearched(){
@@ -682,6 +706,8 @@ async function route(){
     if(h.startsWith('#/categories'))return await tabCategories();
     if(h.startsWith('#/base'))return await tabBase();
     if(h.startsWith('#/researched')||h.startsWith('#/catalog')){document.getElementById('app').innerHTML='<div class="surface p-4"><h2 class="h4">Operator workspace</h2><p class="section-note">Private research and write actions are not part of this public portal.</p><a class="btn btn-glow" href="#/">Back to public overview</a></div>';return}
+    if(h==='#/models')return await tabModels();
+    if(h.startsWith('#/model/'))return await tabModel(decodeURIComponent(h.slice(8)));
     if(h.startsWith('#/discover'))return await tabDiscover();
     if(h.startsWith('#/charts'))return await tabCharts();
     return await tabHome();
