@@ -144,6 +144,53 @@ window.bulkResearch=async btn=>{
   setTimeout(()=>{btn.disabled=false;btn.innerHTML=orig},3000);
 };
 
+/* ---------- Discovery catalog (public, client-side filters) ---------- */
+let discState={page:0,size:24};
+async function tabDiscover(){
+  const el=document.getElementById('app');
+  el.innerHTML='<div class="text-center py-5"><div class="spinner-border text-info"></div></div>';
+  await Promise.all([getUniverse(),getMetrics()]);
+  const models=(window.modelRows||[]); // может быть ещё не загружен — подгрузим
+  if(!models.length)await getModelIndex();
+  el.innerHTML=`<div class="eyebrow">Discovery catalog</div><h1 class="h2 mt-2">Find something interesting</h1>
+  <p class="hero-copy mb-4">Filter ${fmtN(universeRows.length)} tracked products by category, model and 7-day momentum.</p>
+  <div class="surface p-3 mb-3"><div class="filter-bar">
+    <input id="dq" class="form-control" placeholder="Name, description, domain…" value="${esc(window.globalQ||'')}" oninput="discState.page=0;renderDiscover()">
+    <select id="dcat" class="form-select" onchange="discState.page=0;renderDiscover()"><option value="">All categories</option>${CATS.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>
+    <select id="dmodel" class="form-select" onchange="discState.page=0;renderDiscover()"><option value="">All models</option>${(window.modelRows||[]).slice(0,120).map(m=>`<option value="${esc(m.family)}">${esc(m.family.split('/').pop())} · ${m.apps_count}</option>`).join('')}</select>
+    <select id="dsort" class="form-select" onchange="discState.page=0;renderDiscover()"><option value="spike">Sort: breakout</option><option value="tokens">Sort: 7d tokens</option><option value="recent">Sort: recently seen</option><option value="name">Sort: name</option><option value="stars">Sort: GitHub stars</option></select>
+    <button class="btn btn-sm btn-quiet" onclick="discState.repo=!discState.repo;this.classList.toggle('active',discState.repo);discState.page=0;renderDiscover()">With repo</button>
+  </div></div>
+  <div class="d-flex justify-content-between align-items-center mb-3"><span class="section-note" id="dCount"></span><span class="section-note" id="dPage"></span></div>
+  <div id="dGrid" class="row g-3"></div>
+  <div class="d-flex justify-content-center gap-3 mt-4"><button class="btn btn-sm btn-quiet" onclick="discGo(discState.page-1)">Previous</button><button class="btn btn-sm btn-quiet" onclick="discGo(discState.page+1)">Next</button></div>`;
+  renderDiscover();
+}
+window.discGo=n=>{discState.page=Math.max(0,n);renderDiscover()};
+window.renderDiscover=()=>{
+  const q=(document.getElementById('dq')?.value||'').toLowerCase();
+  const cat=document.getElementById('dcat')?.value||'';
+  const model=document.getElementById('dmodel')?.value||'';
+  const sort=document.getElementById('dsort')?.value||'spike';
+  let rows=enrichedRows();
+  if(q)rows=rows.filter(s=>[s.title,s.description,s.origin_url,s.repo_full_name].join(' ').toLowerCase().includes(q));
+  if(cat)rows=rows.filter(s=>categoryOf(s).id===cat);
+  if(model){const ids=new Set((window.modelRows||[]).find(m=>m.family===model)?.app_ids||[]);rows=rows.filter(s=>ids.has(+s.app_id))}
+  if(discState.repo)rows=rows.filter(s=>!!s.repo_full_name);
+  rows.sort((a,b)=>sort==='name'?String(a.title).localeCompare(String(b.title))
+    :sort==='recent'?String(b.last_seen_at||'').localeCompare(String(a.last_seen_at||''))
+    :sort==='stars'?(b.repo_stars||0)-(a.repo_stars||0)
+    :sort==='tokens'?(b.tokens_7d||0)-(a.tokens_7d||0)
+    :(b.spike_score||0)-(a.spike_score||0));
+  const total=rows.length,maxPage=Math.max(0,Math.ceil(total/discState.size)-1);
+  discState.page=Math.min(discState.page,maxPage);
+  const page=rows.slice(discState.page*discState.size,(discState.page+1)*discState.size);
+  document.getElementById('dCount').textContent=`${fmtN(total)} matching projects · anchor ${esc(window.metricDays?.at(-1)||'—')}`;
+  document.getElementById('dPage').textContent=`Page ${discState.page+1} / ${maxPage+1}`;
+  document.getElementById('dGrid').innerHTML=page.length
+    ?page.map((s,i)=>projectCard(s,discState.page*discState.size+i+1)).join('')
+    :'<div class="col-12"><div class="surface p-4 section-note">Ничего не найдено — сбросьте фильтры.</div></div>';
+};
 /* ---------- Исследованные (очередь оператора) ---------- */
 let resState={view:'pending',sort:'stars',dir:'desc',offset:0,limit:500,total:0};
 async function tabResearched(){
@@ -635,6 +682,7 @@ async function route(){
     if(h.startsWith('#/categories'))return await tabCategories();
     if(h.startsWith('#/base'))return await tabBase();
     if(h.startsWith('#/researched')||h.startsWith('#/catalog')){document.getElementById('app').innerHTML='<div class="surface p-4"><h2 class="h4">Operator workspace</h2><p class="section-note">Private research and write actions are not part of this public portal.</p><a class="btn btn-glow" href="#/">Back to public overview</a></div>';return}
+    if(h.startsWith('#/discover'))return await tabDiscover();
     if(h.startsWith('#/charts'))return await tabCharts();
     return await tabHome();
   }catch(e){document.getElementById('app').innerHTML=`<div class="alert alert-danger">Ошибка: ${esc(e.message||e)}</div>`}
