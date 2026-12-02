@@ -103,6 +103,14 @@ def metrics_payload(con, window: int = 7) -> dict:
     return {"anchor": axis[-1], "days": axis[-14:], "window": w, "data": data}
 
 
+def i18n_payload(con, lang) -> dict:
+    lang = str(lang or 'en').lower().split('-')[0]
+    rows = con.execute(
+        "SELECT app_id, description, engine FROM service_i18n WHERE lang=?", (lang,)
+    ).fetchall()
+    return {"lang": lang, "data": [dict(r) for r in rows]}
+
+
 def model_index_payload(con) -> dict:
     families = {}
     rows = con.execute(

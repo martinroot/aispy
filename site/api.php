@@ -5,7 +5,7 @@ error_reporting(0);
 require __DIR__ . '/auth.php';
 
 $action = preg_replace('/[^a-z_]/', '', $_GET['action'] ?? '');
-$publicReadOnly = ['base', 'stats', 'fresh', 'oss', 'public_service', 'metrics', 'model_index'];
+$publicReadOnly = ['base', 'stats', 'fresh', 'oss', 'public_service', 'metrics', 'model_index', 'i18n'];
 if (!in_array($action, $publicReadOnly, true)) {
     aispy_auth_guard_json();
 } elseif (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
@@ -14,7 +14,7 @@ if (!in_array($action, $publicReadOnly, true)) {
     exit;
 }
 // Admin mutations and paid OpenRouter actions must be same-origin POSTs and authenticated.
-$mutating = ['rank', 'oprate', 'hide', 'doresearch', 'evals', 'pipe', 'testplan', 'track'];
+$mutating = ['rank', 'oprate', 'hide', 'doresearch', 'evals', 'pipe', 'testplan', 'track', 'translate_feed', 'save_i18n'];
 if (in_array($action, $mutating, true)) {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
         header('Allow: POST');
@@ -51,10 +51,19 @@ $params = [
     'limit'  => (int)($_GET['limit'] ?? 0),
     'offset' => (int)($_GET['offset'] ?? 0),
     'window' => (string)($_GET['window'] ?? ''),
+    'lang'   => (string)($_GET['lang'] ?? ''),
 ];
-if ($action === 'rank' || $action === 'oprate' || $action === 'hide' || $action === 'doresearch' || $action === 'evals' || $action === 'pipe' || $action === 'landing' || $action === 'track' || $action === 'testplan' || $action === 'teststatus') {
+if ($action === 'rank' || $action === 'oprate' || $action === 'hide' || $action === 'doresearch' || $action === 'evals' || $action === 'pipe' || $action === 'landing' || $action === 'track' || $action === 'testplan' || $action === 'teststatus' || $action === 'translate_feed' || $action === 'save_i18n') {
     $in = json_decode(file_get_contents('php://input') ?: '[]', true) ?: [];
-    if ($action === 'rank') {
+    if ($action === 'translate_feed' || $action === 'save_i18n') {
+        $params['lang'] = (string)($in['lang'] ?? 'ru');
+        if ($action === 'translate_feed') {
+            $params['limit'] = (int)($in['limit'] ?? 10);
+            $params['offset'] = (int)($in['offset'] ?? 0);
+        } else {
+            $params['items'] = (array)($in['items'] ?? []);
+        }
+    } elseif ($action === 'rank') {
         $params['ids'] = array_map('intval', (array)($in['ids'] ?? []));
         if (isset($in['limit'])) $params['limit'] = (int)$in['limit'];
     } else {

@@ -9,7 +9,8 @@ DB = str(ROOT / 'data' / 'radar.sqlite3')
 ENV = str(ROOT / '.env')
 
 sys.path.insert(0, str(ROOT))
-from radar.discovery import metrics_payload, model_index_payload, normalize_window
+from radar.discovery import metrics_payload, model_index_payload, normalize_window, i18n_payload
+from radar.translate import translate_batch, i18n_sources, save_i18n, translation_stats
 
 # «Новые»: отсеиваем исследовательский шум (eval/бенчмарк-обвязки) и чужие хостинги
 _FRESH_NOISE = re.compile(r'(eval|bench|baseline|rollout|study|pilot|demo|test|sample|annotat|'
@@ -33,6 +34,11 @@ def connect():
         con.execute('ALTER TABLE research ADD COLUMN op_stars INTEGER')
     if 'hidden' not in cols:
         con.execute('ALTER TABLE research ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0')
+    con.execute("""CREATE TABLE IF NOT EXISTS service_i18n (
+        app_id INTEGER NOT NULL, lang TEXT NOT NULL, source_text TEXT,
+        description TEXT NOT NULL, engine TEXT NOT NULL DEFAULT 'manual',
+        translated_at TEXT NOT NULL, PRIMARY KEY (app_id, lang))""")
+    con.execute('CREATE INDEX IF NOT EXISTS idx_service_i18n_lang ON service_i18n(lang)')
     con.commit()
     return con
 
@@ -335,6 +341,21 @@ def main():
 
     elif action == 'model_index':
         out(model_index_payload(con))
+
+    elif action == 'i18n':
+        out(i18n_payload(con, p.get('lang')))
+
+    elif action == 'translate_feed':
+        out(translate_batch(con, p.get('lang'), p.get('limit', 10), p.get('offset', 0)))
+
+    elif action == 'i18n_sources':
+        out(i18n_sources(con, p.get('lang'), p.get('limit', 20), p.get('offset', 0)))
+
+    elif action == 'save_i18n':
+        out(save_i18n(con, p.get('lang'), p.get('items')))
+
+    elif action == 'translate_stats':
+        out(translation_stats(con))
 
     elif action == 'oss':
         # страница «Проекты»: сервисы с открытым репозиторием + метаданные репозитория
