@@ -370,7 +370,7 @@ def main():
                                 FROM feed_research WHERE app_id=?
                                   AND julianday('now')-julianday(researched_at) < 0.00694""",
                              (sid,)).fetchone()
-        if cached:
+        if not p.get('force') and cached:
             out({'ok': True, 'cached': True, 'id': sid,
                  'short_description': cached['short_description'],
                  'details': json.loads(cached['details_json'])})

@@ -58,6 +58,7 @@ if ($action === 'rank' || $action === 'oprate' || $action === 'hide' || $action 
     $in = json_decode(file_get_contents('php://input') ?: '[]', true) ?: [];
     if ($action === 'feed_research') {
         $params['id'] = (int)($in['id'] ?? ($_GET['id'] ?? 0));
+        $params['force'] = !empty($in['force']) ? 1 : 0;
     } elseif ($action === 'translate_feed' || $action === 'save_i18n') {
         $params['lang'] = (string)($in['lang'] ?? 'ru');
         if ($action === 'translate_feed') {

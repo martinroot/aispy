@@ -12,11 +12,36 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
+from radar.translate import translate_one
+
 UA = 'Mozilla/5.0 (compatible; AISpyRadar/1.0; +https://aispy.click)'
 
 
 def _clean(value, limit=400):
     return re.sub(r'\s+', ' ', html.unescape(str(value or ''))).strip()[:limit]
+
+
+_RU_CACHE = {}
+
+
+def ru(text, limit=300):
+    """Translate prose to Russian; keep product names/models/URLs untouched on failure."""
+    text = _clean(text, limit)
+    if not text:
+        return ''
+    if text in _RU_CACHE:
+        return _RU_CACHE[text][:limit]
+    cyrillic = len(re.findall(r'[А-Яа-яЁё]', text))
+    latin = len(re.findall(r'[A-Za-z]', text))
+    if cyrillic and cyrillic >= latin:
+        _RU_CACHE[text] = text
+        return text[:limit]
+    try:
+        translated = _clean(translate_one(text, 'ru'), limit)
+    except Exception:
+        translated = text
+    _RU_CACHE[text] = translated
+    return translated[:limit]
 
 
 def _fmt(n):
@@ -102,10 +127,10 @@ def short_description(facts):
     service, site, materials, models, repo = (facts[k] for k in
                                               ('service', 'site', 'materials', 'models', 'repo'))
     title = str(service.get('title') or 'Проект')
-    base = str(service.get('description') or site.get('description') or repo.get('repo_description') or '')
+    base = ru(service.get('description') or site.get('description') or repo.get('repo_description') or '', 220)
     parts = [f"{title}: {base or 'описание не найдено'}"]
     if site.get('title'):
-        parts.append(f"сайт — {site['title']}")
+        parts.append(f"сайт — {ru(site['title'], 120)}")
     elif site.get('error'):
         parts.append('сайт не прочитан')
     hosts = list(dict.fromkeys(m.get('host') for m in materials if m.get('host')))[:3]
@@ -126,7 +151,7 @@ def short_description(facts):
     if repo.get('language'):
         extras.append('язык: ' + str(repo['language']))
     if site.get('text'):
-        extras.append('на сайте: ' + site['text'][:120])
+        extras.append('на сайте: ' + ru(site['text'], 120))
     for extra in extras:
         if len(text) >= 330:
             break
@@ -158,6 +183,14 @@ def research_service(con, app_id):
     materials = search_materials(service.get('title'), url)
     models = model_rows(con, app_id)
     repo = repo_row(con, app_id)
+    # всё описательное — на русском; имена продуктов, модели, домены и URL остаются как есть
+    site['title'] = ru(site.get('title'), 200)
+    site['description'] = ru(site.get('description'), 300)
+    for material in materials[:3]:
+        material['snippet'] = ru(material.get('snippet'), 220)
+    if repo.get('repo_description'):
+        repo['repo_description'] = ru(repo['repo_description'], 300)
+    service['description'] = ru(service.get('description'), 300)
     facts = {'service': service, 'site': site, 'materials': materials, 'models': models, 'repo': repo}
     short = short_description(facts)
     details = {
