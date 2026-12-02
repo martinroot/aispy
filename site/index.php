@@ -274,7 +274,7 @@ window.researchFeed=async(id,btn)=>{
     if(btn){btn.innerHTML='<i class="bi bi-check2-circle text-success me-1"></i>Исследовано';btn.classList.add('active');btn.title=r.short_description}
   }catch(e){
     const msg=String(e.message||e||'ошибка');
-    if(btn){btn.disabled=false;btn.innerHTML=msg.includes('Вход')?'<i class="bi bi-box-arrow-in-right me-1"></i>Войти':'<i class="bi bi-exclamation-triangle me-1"></i>Повторить';btn.title=msg}
+    if(btn){btn.disabled=false;btn.innerHTML=msg.toLowerCase().includes('вход')?'<i class="bi bi-box-arrow-in-right me-1"></i>Войти':'<i class="bi bi-exclamation-triangle me-1"></i>Повторить';btn.title=msg}
   }
 };
 function feedTabsHtml(){const tabs=[['all','All','bi-collection'],['new','Fresh 7d','bi-stars'],['hot','Growing','bi-lightning-charge'],['repo','With repo','bi-github']];return tabs.map(([id,label,icon])=>`<button class="btn btn-sm btn-quiet${feedState.tab===id?' active':''}" onclick="setFeedTab('${id}')"><i class="bi ${icon} me-1"></i>${label}</button>`).join('')}
