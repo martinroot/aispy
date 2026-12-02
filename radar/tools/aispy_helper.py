@@ -62,6 +62,7 @@ def main():
             SELECT s.app_id, s.title, s.description, s.main_url, s.origin_url, s.source_code_url,
                    s.categories_json, s.first_seen_at, s.last_seen_at, s.openrouter_created_at, s.is_new,
                    ri.full_name AS repo_full_name, ri.language AS repo_language, ri.stars AS repo_stars,
+                   ri.repo_description AS repo_description,
                    COALESCE(MAX(o.total_tokens),0) AS tokens,
                    COALESCE(MAX(o.total_requests),0) AS reqs,
                    (r.status='ok') AS researched
