@@ -11,6 +11,7 @@ ENV = str(ROOT / '.env')
 sys.path.insert(0, str(ROOT))
 from radar.discovery import metrics_payload, model_index_payload, normalize_window, i18n_payload
 from radar.translate import translate_batch, i18n_sources, save_i18n, translation_stats
+from radar.feed_research import research_service
 
 # «Новые»: отсеиваем исследовательский шум (eval/бенчмарк-обвязки) и чужие хостинги
 _FRESH_NOISE = re.compile(r'(eval|bench|baseline|rollout|study|pilot|demo|test|sample|annotat|'
@@ -39,6 +40,9 @@ def connect():
         description TEXT NOT NULL, engine TEXT NOT NULL DEFAULT 'manual',
         translated_at TEXT NOT NULL, PRIMARY KEY (app_id, lang))""")
     con.execute('CREATE INDEX IF NOT EXISTS idx_service_i18n_lang ON service_i18n(lang)')
+    con.execute("""CREATE TABLE IF NOT EXISTS feed_research (
+        app_id INTEGER PRIMARY KEY, short_description TEXT NOT NULL,
+        details_json TEXT NOT NULL, researched_at TEXT NOT NULL, engine TEXT NOT NULL)""")
     con.commit()
     return con
 
@@ -69,6 +73,8 @@ def main():
                    s.categories_json, s.first_seen_at, s.last_seen_at, s.openrouter_created_at, s.is_new,
                    ri.full_name AS repo_full_name, ri.language AS repo_language, ri.stars AS repo_stars,
                    ri.repo_description AS repo_description,
+                   fr.short_description AS researched_description,
+                   CASE WHEN fr.app_id IS NULL THEN '' ELSE 'ok' END AS research_status,
                    COALESCE(MAX(o.total_tokens),0) AS tokens,
                    COALESCE(MAX(o.total_requests),0) AS reqs,
                    (r.status='ok') AS researched
@@ -76,6 +82,7 @@ def main():
             LEFT JOIN observations o USING(app_id)
             LEFT JOIN research r USING(app_id)
             LEFT JOIN repo_info ri USING(app_id)
+            LEFT JOIN feed_research fr USING(app_id)
             {w} GROUP BY s.app_id ORDER BY s.first_seen_at DESC
             LIMIT {max(10, min(int(p.get('limit', 500)), 50000))}
             OFFSET {max(0, int(p.get('offset', 0)))}""", pr).fetchall()
@@ -356,6 +363,30 @@ def main():
 
     elif action == 'translate_stats':
         out(translation_stats(con))
+
+    elif action == 'feed_research':
+        sid = int(p.get('id', 0))
+        result = research_service(con, sid)
+        if result.get('ok'):
+            details = result['details']
+            con.execute("""INSERT OR REPLACE INTO feed_research
+                           (app_id, short_description, details_json, researched_at, engine)
+                           VALUES (?,?,?,?,?)""",
+                        (sid, result['short_description'], json.dumps(details, ensure_ascii=False),
+                         details['researched_at'], details['engine']))
+            con.commit()
+        out(result)
+
+    elif action == 'feed_research_view':
+        sid = int(p.get('id', 0))
+        row = con.execute("SELECT short_description, details_json, researched_at, engine "
+                          "FROM feed_research WHERE app_id=?", (sid,)).fetchone()
+        if not row:
+            out({'status': 'none', 'app_id': sid})
+        out({'status': 'ok', 'app_id': sid,
+             'short_description': row['short_description'],
+             'details': json.loads(row['details_json']),
+             'researched_at': row['researched_at'], 'engine': row['engine']})
 
     elif action == 'oss':
         # страница «Проекты»: сервисы с открытым репозиторием + метаданные репозитория
