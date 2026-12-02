@@ -4,7 +4,7 @@ declare(strict_types=1);
 error_reporting(0);
 require __DIR__ . '/auth.php';
 
-$action = preg_replace('/[^a-z_]/', '', $_GET['action'] ?? '');
+$action = preg_replace('/[^a-z0-9_]/', '', $_GET['action'] ?? '');
 $publicReadOnly = ['base', 'stats', 'fresh', 'oss', 'public_service', 'metrics', 'model_index', 'i18n'];
 if (!in_array($action, $publicReadOnly, true)) {
     aispy_auth_guard_json();
