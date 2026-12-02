@@ -5,10 +5,11 @@ error_reporting(0);
 require __DIR__ . '/auth.php';
 
 $action = preg_replace('/[^a-z0-9_]/', '', $_GET['action'] ?? '');
-$publicReadOnly = ['base', 'stats', 'fresh', 'oss', 'public_service', 'metrics', 'model_index', 'i18n', 'feed_research_view'];
-if (!in_array($action, $publicReadOnly, true)) {
+$publicActions = ['base', 'stats', 'fresh', 'oss', 'public_service', 'metrics', 'model_index', 'i18n', 'feed_research_view', 'feed_research'];
+$publicPost = ['feed_research'];
+if (!in_array($action, $publicActions, true)) {
     aispy_auth_guard_json();
-} elseif (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
+} elseif (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET' && !in_array($action, $publicPost, true)) {
     header('Allow: GET');
     http_response_code(405);
     exit;
