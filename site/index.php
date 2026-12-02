@@ -33,6 +33,7 @@ a{color:inherit}.app-shell{min-height:100vh}.sidebar{position:fixed;inset:0 auto
  <a class="side-link" href="#/discover" data-tab="discover"><i class="bi bi-funnel"></i>Catalog</a>
  <a class="side-link" href="#/models" data-tab="models"><i class="bi bi-cpu"></i>Models</a>
  <a class="side-link" href="#/spikes" data-tab="spikes"><i class="bi bi-lightning-charge"></i>Breakout</a>
+ <a class="side-link" href="#/feed" data-tab="feed"><i class="bi bi-clock-history"></i>New feed<span class="side-count">∞</span></a>
  <div class="nav-caption">Intelligence</div>
  <a class="side-link" href="#/charts" data-tab="charts"><i class="bi bi-graph-up-arrow"></i>Market pulse</a>
  <div class="side-bottom">
@@ -230,6 +231,39 @@ async function tabSpikes(){
   <p class="hero-copy mb-4">Fastest 7-day token growth among products with at least 3 observed days in each window. Anchor: ${esc(window.metricDays?.at(-1)||'—')}.</p>
   <div class="row g-3">${rows.slice(0,60).map((s,i)=>projectCard(s,i+1)).join('')}</div>`;
 }
+
+/* ---------- Endless feed of newly tracked projects ---------- */
+let feedState={offset:0,total:0,loading:false,done:false,q:'',rows:[]},feedTimer=null,feedObserver=null;
+const FEED_SIZE=24;
+function appModelMap(){const m=new Map();for(const f of (window.modelRows||[])){for(const id of new Set(f.app_ids||[])){const k=+id;if(!m.has(k))m.set(k,[]);m.get(k).push(f)}}for(const a of m.values())a.sort((x,y)=>(+y.tokens||0)-(+x.tokens||0));return m}
+function feedCard(s,models,rank){const c=categoryOf(s),u=svcUrl(s);let domain='';try{domain=u?new URL(u).hostname:''}catch(e){}const when=(s.first_seen_at||'').slice(0,10);return `<div class="col-12 col-md-6 col-xl-4"><article class="surface project-card" onclick="window.serviceBack='#/feed';location.hash='#/service/${s.app_id}'"><div class="d-flex align-items-center gap-2"><img src="${esc(fav(s))}" class="fav" onerror="this.style.visibility='hidden'"><div class="project-card-title flex-grow-1">${esc(s.title||'Unnamed project')}</div><span class="rank-no">#${rank}</span></div><p class="mt-3 mb-3">${esc((s.description||`OpenRouter app tracked by the radar${domain?' · '+domain:''}`).slice(0,130))}</p><div class="d-flex gap-2 flex-wrap"><span class="tag"><i class="bi bi-clock me-1"></i>${esc(when)}</span><span class="tag">${esc(c.name)}</span>${(models||[]).slice(0,2).map(m=>`<span class="tag model-tag" title="${esc(m.family)}">${esc(m.family.split('/').pop())}</span>`).join('')}${s.repo_full_name?`<span class="tag"><i class="bi bi-github me-1"></i>${esc(s.repo_full_name)}</span>`:''}</div><div class="d-flex justify-content-between mt-3 project-meta"><span><i class="bi bi-arrow-repeat me-1"></i>${fmtN(s.reqs)} req</span><span>${fmtN(s.tokens)} tok</span></div></article></div>`}
+async function loadFeed(reset=false){
+  if(feedState.loading)return;
+  if(reset){feedState.offset=0;feedState.total=0;feedState.done=false;feedState.rows=[];const g=document.getElementById('feedGrid');if(g)g.innerHTML=''}
+  if(feedState.done||!document.getElementById('feedGrid'))return;
+  feedState.loading=true;
+  try{
+    const d=await api('base',{q:feedState.q,limit:FEED_SIZE,offset:feedState.offset});
+    const rows=d.data||[];feedState.total=+(d.total||rows.length);feedState.rows.push(...rows);feedState.offset+=rows.length;
+    feedState.done=rows.length<FEED_SIZE||feedState.offset>=feedState.total;
+    const map=appModelMap(),start=feedState.rows.length-rows.length;
+    const html=rows.length?rows.map((s,i)=>feedCard(s,map.get(+s.app_id)||[],start+i+1)).join(''):'<div class="col-12"><div class="surface p-4 section-note">Ничего не найдено — попробуйте другой запрос.</div></div>';
+    document.getElementById('feedGrid').insertAdjacentHTML('beforeend',html);
+    const st=document.getElementById('feedStatus');if(st)st.textContent=`${fmtN(feedState.rows.length)} / ${fmtN(feedState.total)} · newest first`;
+    const btn=document.getElementById('feedMore');if(btn)btn.style.display=feedState.done?'none':'';
+    const sp=document.querySelector('#feedSentinel .spinner-border');if(sp)sp.style.display=feedState.done?'none':'';
+  }catch(e){const st=document.getElementById('feedStatus');if(st)st.textContent='Ошибка загрузки: '+esc(String(e).slice(0,80))}
+  finally{feedState.loading=false}
+}
+function watchFeed(){const s=document.getElementById('feedSentinel');if(!s||!window.IntersectionObserver)return;if(feedObserver)feedObserver.disconnect();feedObserver=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))loadFeed()},{rootMargin:'500px'});feedObserver.observe(s)}
+async function tabFeed(){
+  const el=document.getElementById('app');
+  el.innerHTML=`<div class="eyebrow">Endless discovery</div><h1 class="h2 mt-2">New projects feed</h1><p class="hero-copy mb-4">Newest tracked projects first. Scroll to load more — click any card to open its usage history and models.</p><div class="surface p-3 mb-3"><input id="fq" class="form-control" placeholder="Filter by name, description or domain…" value="${esc(feedState.q||'')}" oninput="clearTimeout(feedTimer);feedTimer=setTimeout(()=>{feedState.q=this.value.trim();loadFeed(true)},300)"></div><div class="d-flex justify-content-between mb-3"><span class="section-note" id="feedStatus"></span><button id="feedMore" class="btn btn-sm btn-quiet" onclick="loadFeed()">Load more</button></div><div id="feedGrid" class="row g-3"></div><div id="feedSentinel" class="text-center py-4"><span class="spinner-border spinner-border-sm text-info"></span></div>`;
+  await getModelIndex();
+  await loadFeed(true);
+  watchFeed();
+}
+window.loadFeed=()=>loadFeed();
 
 /* ---------- Исследованные (очередь оператора) ---------- */
 let resState={view:'pending',sort:'stars',dir:'desc',offset:0,limit:500,total:0};
@@ -694,7 +728,7 @@ async function tabPublicService(id){
  const s=await api('public_service',{id}),c=categoryOf(s),u=svcUrl(s),obs=s.observations||[],repo=s.repo,chartId='publicServiceTrend';
  const last=obs.at(-1)||{},models=s.models||[];
  let topics=[];try{topics=JSON.parse(repo?.topics_json||'[]')}catch(e){}
- el.innerHTML=`<a href="#/base" class="section-note text-decoration-none"><i class="bi bi-arrow-left"></i> Back to project universe</a>
+ el.innerHTML=`<a href="${esc(window.serviceBack||'#/base')}" class="section-note text-decoration-none" onclick="window.serviceBack='#/base'"><i class="bi bi-arrow-left"></i> ${window.serviceBack?'Back to feed':'Back to project universe'}</a>
  <section class="hero-panel mt-3 mb-3"><div class="d-flex align-items-center gap-3"><img src="${esc(s.favicon_url||fav(s))}" style="width:54px;height:54px;border-radius:14px" onerror="this.style.visibility='hidden'"><div><span class="tag"><i class="bi ${c.icon} me-1"></i>${esc(c.name)}</span><h1 class="h2 mt-2 mb-1">${esc(s.title||'AI project')}</h1><div class="section-note">OpenRouter app ${s.app_id} · first observed ${esc(dt(s.first_seen_at))}</div></div></div><p class="hero-copy mt-3 mb-0">${esc(s.description||repo?.repo_description||'No public description is available yet.')}</p><div class="hero-actions">${u?`<a class="btn btn-glow px-3" href="${esc(u)}" target="_blank" rel="noopener">Visit product <i class="bi bi-box-arrow-up-right ms-1"></i></a>`:''}${repo?.full_name?`<a class="btn btn-quiet px-3" href="https://github.com/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}" target="_blank" rel="noopener"><i class="bi bi-github me-1"></i>${esc(repo.full_name)}</a>`:s.source_code_url?`<a class="btn btn-quiet px-3" href="${esc(s.source_code_url)}" target="_blank" rel="noopener"><i class="bi bi-github me-1"></i>Source code</a>`:''}</div><div class="section-note mt-3">OpenRouter usage is a platform activity signal, not a measure of revenue or total users.</div></section>
  <div class="row g-3 mb-3"><div class="col-6 col-xl-3"><div class="surface metric"><div class="metric-label">Latest observed tokens</div><div class="metric-value">${fmtN(last.total_tokens||0)}</div></div></div><div class="col-6 col-xl-3"><div class="surface metric"><div class="metric-label">Latest observed requests</div><div class="metric-value">${fmtN(last.total_requests||0)}</div></div></div><div class="col-6 col-xl-3"><div class="surface metric"><div class="metric-label">Models detected</div><div class="metric-value">${fmtN(models.length)}</div></div></div><div class="col-6 col-xl-3"><div class="surface metric"><div class="metric-label">Repository</div><div class="metric-value">${repo?.stars!==null&&repo?.stars!==undefined?fmtN(repo.stars)+' ★':'—'}</div></div></div></div>
  <div class="row g-3"><div class="col-xl-8"><section class="surface p-3 p-lg-4"><div class="section-title">Usage history</div><div class="section-note">Observed OpenRouter requests and tokens</div>${obs.length?`<div class="chart-wrap mt-3"><canvas id="${chartId}"></canvas></div>`:'<div class="section-note mt-3">No historical observations for this project yet.</div>'}</section></div><div class="col-xl-4"><section class="surface p-3 p-lg-4 h-100"><div class="section-title">Project details</div><div class="list-row"><span class="rank-sub">Category</span><span class="ms-auto rank-title">${esc(c.name)}</span></div><div class="list-row"><span class="rank-sub">Launch date in radar</span><span class="ms-auto rank-title">${esc(dt(s.openrouter_created_at)||'—')}</span></div>${repo?`<div class="list-row"><span class="rank-sub">Language</span><span class="ms-auto rank-title">${esc(repo.language||'—')}</span></div><div class="list-row"><span class="rank-sub">License</span><span class="ms-auto rank-title">${esc(repo.license||'—')}</span></div><div class="list-row"><span class="rank-sub">Forks</span><span class="ms-auto rank-title">${fmtN(repo.forks||0)}</span></div>${repo.homepage?`<div class="list-row"><a class="rank-title" href="${esc(repo.homepage)}" target="_blank" rel="noopener">Repository homepage ↗</a></div>`:''}${topics.length?`<div class="d-flex gap-2 flex-wrap mt-3">${topics.slice(0,8).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}`:'<div class="section-note mt-3">No verified public repository metadata is available yet.</div>'}</section></div></div>
@@ -722,6 +756,7 @@ async function route(){
     if(h.startsWith('#/categories'))return await tabCategories();
     if(h.startsWith('#/base'))return await tabBase();
     if(h.startsWith('#/researched')||h.startsWith('#/catalog')){document.getElementById('app').innerHTML='<div class="surface p-4"><h2 class="h4">Operator workspace</h2><p class="section-note">Private research and write actions are not part of this public portal.</p><a class="btn btn-glow" href="#/">Back to public overview</a></div>';return}
+    if(h==='#/feed')return await tabFeed();
     if(h==='#/models')return await tabModels();
     if(h.startsWith('#/model/'))return await tabModel(decodeURIComponent(h.slice(8)));
     if(h.startsWith('#/discover'))return await tabDiscover();
