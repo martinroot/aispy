@@ -86,7 +86,7 @@ def main():
             {w} GROUP BY s.app_id ORDER BY s.first_seen_at DESC
             LIMIT {max(10, min(int(p.get('limit', 500)), 50000))}
             OFFSET {max(0, int(p.get('offset', 0)))}""", pr).fetchall()
-        total = con.execute(f"SELECT COUNT(*) c FROM services s {w}").fetchone()['c']
+        total = con.execute(f"SELECT COUNT(*) c FROM services s {w}", pr).fetchone()['c']
         out({'data': [dict(r) for r in rows], 'total': total})
 
     elif action == 'researched':
