@@ -367,10 +367,8 @@ def main():
     elif action == 'feed_research':
         sid = int(p.get('id', 0))
         cached = con.execute("""SELECT short_description, details_json, researched_at, engine
-                                FROM feed_research WHERE app_id=?
-                                  AND julianday('now')-julianday(researched_at) < 0.00694""",
-                             (sid,)).fetchone()
-        if not p.get('force') and cached:
+                                FROM feed_research WHERE app_id=?""", (sid,)).fetchone()
+        if cached and not p.get('force'):
             out({'ok': True, 'cached': True, 'id': sid,
                  'short_description': cached['short_description'],
                  'details': json.loads(cached['details_json'])})
