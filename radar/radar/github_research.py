@@ -20,6 +20,7 @@ PATH_SIGNALS = [
     (r'(video|audio|speech|transcri|tts|stt)', 'мультимодальные задачи'),
     (r'(bench|eval|metric|analytics|profil)', 'оценка качества и аналитика'),
     (r'(scrap|crawl|parser|ingest)', 'сбор и загрузка данных'),
+    (r'(sdk|client|wrapper|package|integration|laravel|openrouter)', 'интеграция и HTTP-клиент для API'),
     (r'(api|server|web|flask|fastapi)', 'веб-сервис и API'),
     (r'(cli|command|console)', 'CLI-инструмент'),
 ]
@@ -107,7 +108,8 @@ def analyze_repo(full_name):
         pass
     evidence = ' '.join([
         result['description'], ' '.join(result['topics']), ' '.join(result['files']),
-        result['readme'][:1200],
     ])
     result['signals'] = _signals(evidence)
+    if not result['signals'] and result['readme']:
+        result['signals'] = _signals(result['readme'][:1200])
     return result
