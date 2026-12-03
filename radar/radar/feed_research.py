@@ -245,8 +245,8 @@ def infer_purpose(facts):
     for pattern, label in MODEL_HINTS + TEXT_HINTS:
         if re.search(pattern, tags):
             add_hint(label)
-    if not found and models:
-        found.append('работа с моделями ИИ через OpenRouter')
+    if not found:
+        found.append('ИИ-инструмент на базе моделей OpenRouter')
     return found[:3]
 
 
@@ -261,7 +261,7 @@ def short_description(facts):
     elif purpose:
         primary = 'предположительно ' + ', '.join(purpose)
     else:
-        primary = 'назначение восстановлено по косвенным признакам не было'
+        primary = 'предположительно ИИ-инструмент на базе моделей OpenRouter'
     parts = [f"{title}: {primary}"]
     if base and purpose:
         parts.append('по сигналам — ' + ', '.join(purpose))
