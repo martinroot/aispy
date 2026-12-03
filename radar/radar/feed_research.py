@@ -14,6 +14,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 from radar.translate import translate_one, TAG_LABELS
+from radar.github_research import analyze_repo
 
 UA = 'Mozilla/5.0 (compatible; AISpyRadar/1.0; +https://aispy.click)'
 
@@ -258,8 +259,15 @@ CONCEPTS = [
 def build_concept(facts):
     service, site, materials, models, repo = (facts[k] for k in
                                               ('service', 'site', 'materials', 'models', 'repo'))
+    github = facts.get('github') or {}
+    signals = github.get('signals') or []
+    if signals:
+        concept = 'Репозиторий реализует: ' + '; '.join(signals[:2]) + '.'
+        business = 'Бизнес-идея — платный доступ или подписка на автоматизацию: ' + signals[0].lower() + '.'
+        return concept, business
     strong = ' '.join(str(x or '') for x in (
         service.get('title'), ' '.join(m.get('model') or '' for m in models),
+        str(github.get('description') or ''),
     )).lower()
     medium = ' '.join(str(x or '') for x in (
         service.get('description'), site.get('title'), site.get('description'),
@@ -267,7 +275,7 @@ def build_concept(facts):
     )).lower()
     weak = ' '.join(str(x or '') for x in (
         site.get('text'), ' '.join(f"{m.get('title')} {m.get('snippet')}" for m in materials),
-        str(facts.get('readme') or ''),
+        str(facts.get('readme') or ''), str(github.get('readme') or '')[:1200],
     )).lower()
     for evidence in (strong, medium, weak):
         for pattern, concept, business in CONCEPTS:
@@ -285,7 +293,8 @@ def infer_purpose(facts):
     evidence = ' '.join(str(x or '') for x in (
         service.get('title'), service.get('description'), site.get('title'), site.get('description'),
         site.get('text'), repo.get('repo_description'), ' '.join(repo.get('topics') or []),
-        str(facts.get('readme') or ''),
+        str(facts.get('readme') or ''), str((facts.get('github') or {}).get('readme') or '')[:1200],
+        ' '.join((facts.get('github') or {}).get('signals') or []),
         ' '.join(f"{m.get('title')} {m.get('snippet')}" for m in materials),
     )).lower()
     tags = ' '.join(str(TAG_LABELS.get(t, str(t).replace('-', ' '))) for t in (service.get('categories') or [])).lower()
@@ -387,6 +396,7 @@ def research_service(con, app_id):
     models = model_rows(con, app_id)
     materials = search_materials(service.get('title'), url, models)
     repo = repo_row(con, app_id)
+    github = analyze_repo(repo.get('full_name')) if repo.get('full_name') else {}
     readme = fetch_readme(repo.get('full_name')) if repo.get('full_name') else ''
     # всё описательное — на русском; имена продуктов, модели, домены и URL остаются как есть
     site['title'] = ru(site.get('title'), 200)
@@ -395,9 +405,13 @@ def research_service(con, app_id):
         material['snippet'] = ru(material.get('snippet'), 220)
     if repo.get('repo_description'):
         repo['repo_description'] = ru(repo['repo_description'], 300)
+    if github.get('description'):
+        github['description'] = ru(github['description'], 300)
+    if github.get('readme'):
+        github['readme'] = ru(github['readme'], 900)
     service['description'] = ru(service.get('description'), 300)
     facts = {'service': service, 'site': site, 'materials': materials, 'models': models,
-             'repo': repo, 'readme': readme}
+             'repo': repo, 'readme': readme, 'github': github}
     concept, business = build_concept(facts)
     short = short_description(facts)
     details = {
@@ -407,6 +421,7 @@ def research_service(con, app_id):
         'materials': materials,
         'models': models,
         'repo': repo,
+        'github': github,
         'readme': ru(readme, 900),
         'service': {k: service.get(k) for k in
                     ('app_id', 'title', 'description', 'main_url', 'origin_url', 'source_code_url',
