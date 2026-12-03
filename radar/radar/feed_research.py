@@ -104,12 +104,20 @@ def _bing_real_url(href):
     return href
 
 
-def search_materials(title, url, limit=8):
+def search_materials(title, url, models=None, limit=8):
     title = str(title or '').strip()
     if not title:
         return []
     host = urllib.parse.urlparse(str(url or '')).hostname or ''
+    model = ''
+    for item in models or []:
+        if item.get('model'):
+            model = str(item['model']).split('/')[-1]
+            break
     queries = [f'{title} AI', f'{title} features', f'{title} {host}'.strip()]
+    if model:
+        queries.insert(0, f'{model} speech transcription use case' if re.search(r'speech|tts|stt', model, re.I)
+                       else f'{model} model use case')
     results, seen = [], set()
 
     def add(real, label, snippet):
@@ -216,6 +224,59 @@ TEXT_HINTS = [
 ]
 
 
+CONCEPTS = [
+    (r'(\bstt\b|speech-to-text|transcri|речь в текст|расшифр)',
+     'Сервис распознаёт речь и превращает аудио в текст: расшифровки встреч, звонков, интервью, субтитры и структурированные заметки.',
+     'Бизнес-идея — платные минуты транскрипции или подписка для команд, колл-центров и медиа, которым нужен поиск по аудио.'),
+    (r'(\btts\b|text-to-speech|озвуч|синтез речи)',
+     'Сервис озвучивает текст на естественных голосах: аудиокниги, ролики, объявления и доступность контента.',
+     'Бизнес-идея — платные символы/минуты озвучки или подписка для маркетинга, E-learning и медиа.'),
+    (r'(recipe|cook|kitchen|food|рецепт|кулин)',
+     'Сервис помогает с рецептами: подбор блюд по ингредиентам, шаги приготовления и планы питания.',
+     'Бизнес-идея — подписка на персональные планы меню и интеграция с продуктовыми сервисами.'),
+    (r'(image|изображ|фото|avatar|аватар)',
+     'Инструмент генерирует и редактирует изображения для контента, дизайна и рекламных креативов.',
+     'Бизнес-идея — кредиты на генерацию или подписка для маркетологов и дизайнеров.'),
+    (r'(video|видео|clip|ролик)',
+     'Инструмент создаёт и монтирует видео/ролики из текста или исходников для соцсетей и рекламы.',
+     'Бизнес-идея — платные рендеры и подписка для контент-команд.'),
+    (r'(coder|code|programming|разработ|ide|terminal)',
+     'Помощник для разработки: генерация и объяснение кода, рефакторинг, отладка и работа с репозиторием.',
+     'Бизнес-идея — подписка для команд разработчиков или платные лицензии на ускорение спринтов.'),
+    (r'(embed|rerank|search|поиск|rag|retriev|аналитик)',
+     'Сервис ищет и структурирует знания: эмбеддинги, ранжирование и ответы по базе документов.',
+     'Бизнес-идея — SaaS для корпоративного поиска, поддержки и аналитики.'),
+    (r'(roleplay|character|companion|персонаж|ролев)',
+     'Платформа диалогов с персонажами и ролевыми сценариями для развлечения и обучения.',
+     'Бизнес-идея — подписка и внутренние кредиты на диалоги.'),
+    (r'(chat|assistant|diалог|помощник|support)',
+     'Чат-помощник для диалогов, ответов и автоматизации рутинных задач.',
+     'Бизнес-идея — подписка для поддержки, продаж и внутренней продуктивности.'),
+]
+
+
+def build_concept(facts):
+    service, site, materials, models, repo = (facts[k] for k in
+                                              ('service', 'site', 'materials', 'models', 'repo'))
+    strong = ' '.join(str(x or '') for x in (
+        service.get('title'), ' '.join(m.get('model') or '' for m in models),
+    )).lower()
+    medium = ' '.join(str(x or '') for x in (
+        service.get('description'), site.get('title'), site.get('description'),
+        repo.get('repo_description'), ' '.join(repo.get('topics') or []),
+    )).lower()
+    weak = ' '.join(str(x or '') for x in (
+        site.get('text'), ' '.join(f"{m.get('title')} {m.get('snippet')}" for m in materials),
+        str(facts.get('readme') or ''),
+    )).lower()
+    for evidence in (strong, medium, weak):
+        for pattern, concept, business in CONCEPTS:
+            if re.search(pattern, evidence):
+                return concept, business
+    return ('ИИ-инструмент, который использует модели OpenRouter для автоматизации узкой задачи.',
+            'Бизнес-идея — позиционировать его как небольшой SaaS с платой за результат или подпиской.')
+
+
 def infer_purpose(facts):
     """Reconstruct plausibly what the app does from indirect signals, in Russian."""
     service, site, materials, models, repo = (facts[k] for k in
@@ -254,54 +315,46 @@ def short_description(facts):
     service, site, materials, models, repo = (facts[k] for k in
                                               ('service', 'site', 'materials', 'models', 'repo'))
     title = str(service.get('title') or 'Проект')
+    concept, business = build_concept(facts)
     purpose = infer_purpose(facts)
-    base = ru(service.get('description') or site.get('description') or repo.get('repo_description') or '', 220)
-    if base:
-        primary = base
-    elif purpose:
-        primary = 'предположительно ' + ', '.join(purpose)
-    else:
-        primary = 'предположительно ИИ-инструмент на базе моделей OpenRouter'
-    parts = [f"{title}: {primary}"]
-    if base and purpose:
-        parts.append('по сигналам — ' + ', '.join(purpose))
-    if site.get('title'):
-        parts.append(f"сайт — {ru(site['title'], 120)}")
-    elif site.get('error'):
-        parts.append('сайт не прочитан')
-    hosts = list(dict.fromkeys(m.get('host') for m in materials if m.get('host')))[:3]
-    parts.append('материалы — ' + (', '.join(hosts) if hosts else 'не найдены'))
-    names = [m['model'].split('/')[-1] for m in models if m.get('model')][:3]
-    parts.append('модели — ' + (', '.join(names) if names else 'не найдены'))
-    if repo.get('full_name'):
-        parts.append(f"код — {repo['full_name']}" + (f", {repo['stars']} ★" if repo.get('stars') else ''))
+    base = ru(service.get('description') or site.get('description') or repo.get('repo_description') or '', 180)
+
+    parts = [f"{title}: {concept}"]
+    if base and base.lower() not in concept.lower():
+        parts.append('по данным сервиса: ' + base)
+    parts.append(business)
+    if purpose:
+        parts.append('сигналы — ' + ', '.join(purpose))
+    names = [m['model'].split('/')[-1] for m in models if m.get('model')][:2]
+    if names:
+        parts.append('модель — ' + ', '.join(names))
     tok = int(service.get('tokens') or 0)
     vol = 'высокий' if tok >= 10**9 else 'умеренный' if tok >= 10**7 else 'низкий'
     parts.append(f"сигнал — {_fmt(service.get('reqs'))} запросов, {_fmt(tok)} токенов ({vol} объём)")
     if service.get('first_seen_at'):
         parts.append('в радаре с ' + str(service['first_seen_at'])[:10])
-    text = re.sub(r'\s+', ' ', '. '.join(parts)).strip()
+
+    text = re.sub(r'\s+', ' ', '. '.join(str(p).rstrip('. ') for p in parts if p)).strip() + '.'
     if len(text) > 400:
         text = text[:397].rstrip() + '...'
+
     extras = []
+    hosts = list(dict.fromkeys(m.get('host') for m in materials if m.get('host')))[:2]
+    if hosts:
+        extras.append('материалы: ' + ', '.join(hosts))
     if repo.get('topics'):
-        extras.append('темы: ' + ', '.join(repo['topics'][:4]))
-    if repo.get('language'):
-        extras.append('язык: ' + str(repo['language']))
-    if site.get('text'):
-        extras.append('на сайте: ' + ru(site['text'], 120))
+        extras.append('темы: ' + ', '.join(repo['topics'][:3]))
+    if site.get('title'):
+        extras.append('сайт: ' + ru(site['title'], 90))
     if facts.get('readme'):
-        extras.append('в README: ' + ru(facts['readme'], 120))
+        extras.append('README: ' + ru(facts['readme'], 90))
     for extra in extras:
         if len(text) >= 330:
             break
-        room = 400 - len(text) - 2
-        text += '. ' + extra[:max(0, room)]
+        text += '. ' + extra[:max(0, 400 - len(text) - 2)]
+
     if len(text) < 300:
-        hint = ', '.join(purpose) if purpose else 'доступных косвенных признаков недостаточно'
-        text += f'. Вывод по косвенным признакам: {hint}; уточнения только вручную.'
-    if len(text) < 300:
-        text += '. Оценка построена по названию, моделям, объёму сигнала и найденным материалам; прямые подтверждения пока не получены.'
+        text += '. Оценка по названию, моделям и найденным материалам; уточнения только вручную.'
     if len(text) > 400:
         text = text[:397].rstrip() + '...'
     return text
@@ -331,8 +384,8 @@ def research_service(con, app_id):
     service['description'] = _clean(service.get('description') or service.get('repo_desc') or '', 300)
     url = service.get('main_url') or service.get('origin_url') or ''
     site = fetch_site(url)
-    materials = search_materials(service.get('title'), url)
     models = model_rows(con, app_id)
+    materials = search_materials(service.get('title'), url, models)
     repo = repo_row(con, app_id)
     readme = fetch_readme(repo.get('full_name')) if repo.get('full_name') else ''
     # всё описательное — на русском; имена продуктов, модели, домены и URL остаются как есть
@@ -345,8 +398,11 @@ def research_service(con, app_id):
     service['description'] = ru(service.get('description'), 300)
     facts = {'service': service, 'site': site, 'materials': materials, 'models': models,
              'repo': repo, 'readme': readme}
+    concept, business = build_concept(facts)
     short = short_description(facts)
     details = {
+        'concept': concept,
+        'business_idea': business,
         'site': site,
         'materials': materials,
         'models': models,
