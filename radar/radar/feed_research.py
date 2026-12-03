@@ -390,12 +390,16 @@ def research_service(con, app_id):
         service['categories'] = json.loads(service.get('categories_json') or '[]')
     except (ValueError, TypeError):
         service['categories'] = []
-    service['description'] = _clean(service.get('description') or service.get('repo_desc') or '', 300)
+    # убираем технический мусор GitHub UI из описаний
+    boilerplate = re.compile(r'примите участие в разработке.{0,200}?github\.?|join in development.{0,200}?github\.?', re.I | re.S)
+    service['description'] = re.sub(boilerplate, '', _clean(service.get('description') or service.get('repo_desc') or '', 300)).strip()
     url = service.get('main_url') or service.get('origin_url') or ''
     site = fetch_site(url)
     models = model_rows(con, app_id)
     materials = search_materials(service.get('title'), url, models)
     repo = repo_row(con, app_id)
+    if repo.get('repo_description'):
+        repo['repo_description'] = re.sub(boilerplate, '', repo['repo_description']).strip()
     github = analyze_repo(repo.get('full_name')) if repo.get('full_name') else {}
     readme = fetch_readme(repo.get('full_name')) if repo.get('full_name') else ''
     # всё описательное — на русском; имена продуктов, модели, домены и URL остаются как есть
