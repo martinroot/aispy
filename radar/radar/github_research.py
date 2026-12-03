@@ -12,7 +12,8 @@ API = 'https://api.github.com'
 UA = 'AISpyRadar/1.0 (+https://aispy.click)'
 
 PATH_SIGNALS = [
-    (r'(telegram|bot|chat)', 'Telegram-бот и работа с чатами'),
+    (r'(telegram)', 'Telegram-бот и работа с чатами'),
+    (r'(\bchat\b|\bbot\b)', 'чат-интерфейс и боты'),
     (r'(search|query|index|retriev|vector|embed)', 'поиск и индексация данных'),
     (r'(entit|fact|evidence|citation|ground)', 'поиск сущностей и проверка фактов'),
     (r'(agent|orchestrat|workflow|pipeline)', 'оркестрация ИИ-агентов'),
@@ -63,6 +64,8 @@ def _signals(text, limit=5):
             found.append(label)
         if len(found) >= limit:
             break
+    if any('telegram' in x.lower() for x in found):
+        found = [x for x in found if x != 'чат-интерфейс и боты']
     return found
 
 

@@ -391,7 +391,7 @@ def research_service(con, app_id):
     except (ValueError, TypeError):
         service['categories'] = []
     # убираем технический мусор GitHub UI из описаний
-    boilerplate = re.compile(r'примите участие в разработке.{0,200}?github\.?|join in development.{0,200}?github\.?', re.I | re.S)
+    boilerplate = re.compile(r'примите участие в разработке.{0,200}?github\.?|join in development.{0,200}?github\.?|contribute( to| in)? .{0,200}?github\.?|создав указанную запись.{0,80}', re.I | re.S)
     service['description'] = re.sub(boilerplate, '', _clean(service.get('description') or service.get('repo_desc') or '', 300)).strip()
     url = service.get('main_url') or service.get('origin_url') or ''
     site = fetch_site(url)
