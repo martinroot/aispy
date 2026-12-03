@@ -106,8 +106,10 @@ def analyze_repo(full_name):
         result['languages'] = _json('/repos/' + full_name + '/languages', timeout=12)
     except Exception:
         pass
+    files = [f for f in result['files']
+             if not re.search(r'/(dto|types|enums|vendor|node_modules|tests?|docs?|examples?)/', f, re.I)]
     evidence = ' '.join([
-        result['description'], ' '.join(result['topics']), ' '.join(result['files']),
+        result['description'], ' '.join(result['topics']), ' '.join(files),
     ])
     result['signals'] = _signals(evidence)
     if not result['signals'] and result['readme']:
