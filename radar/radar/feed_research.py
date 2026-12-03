@@ -408,12 +408,15 @@ def research_service(con, app_id):
     for material in materials[:3]:
         material['snippet'] = ru(material.get('snippet'), 220)
     if repo.get('repo_description'):
-        repo['repo_description'] = ru(repo['repo_description'], 300)
+        repo['repo_description'] = re.sub(boilerplate, '', ru(repo['repo_description'], 300)).strip()
+    for text_key in ('description',):
+        if site.get(text_key):
+            site[text_key] = re.sub(boilerplate, '', site[text_key]).strip()
     if github.get('description'):
-        github['description'] = ru(github['description'], 300)
+        github['description'] = re.sub(boilerplate, '', ru(github['description'], 300)).strip()
     if github.get('readme'):
         github['readme'] = ru(github['readme'], 900)
-    service['description'] = ru(service.get('description'), 300)
+    service['description'] = re.sub(boilerplate, '', ru(service.get('description'), 300)).strip()
     facts = {'service': service, 'site': site, 'materials': materials, 'models': models,
              'repo': repo, 'readme': readme, 'github': github}
     concept, business = build_concept(facts)
