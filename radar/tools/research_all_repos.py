@@ -29,6 +29,7 @@ def main():
 
     def work(app_id):
         local = sqlite3.connect(DB, timeout=30)
+        local.row_factory = sqlite3.Row
         local.execute('PRAGMA busy_timeout=30000')
         try:
             result = research_service(local, app_id)
